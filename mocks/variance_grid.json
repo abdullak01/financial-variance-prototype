@@ -1,0 +1,55 @@
+{
+  "rows": [
+    {
+      "id": "v1",
+      "glCode": "6100",
+      "glName": "Repairs & Maintenance",
+      "category": "Controllable Opex",
+      "budget": 85000,
+      "actual": 112500,
+      "varianceAmount": 27500,
+      "variancePercent": 0.32,
+      "priorityScore": 92,
+      "isRecurring": true,
+      "noteText": "Unplanned digester repair",
+      "status": "Draft",
+      "owner": "John Doe",
+      "targetDate": "2025-10-15",
+      "actionPlan": "Schedule preventive maintenance check."
+    },
+    {
+      "id": "v2",
+      "glCode": "5000",
+      "glName": "Revenue - Gas Sales",
+      "category": "Revenue",
+      "budget": 500000,
+      "actual": 480000,
+      "varianceAmount": -20000,
+      "variancePercent": -0.04,
+      "priorityScore": 85,
+      "isRecurring": false,
+      "noteText": "Lower throughput due to downtime",
+      "status": "Reviewed",
+      "owner": "Jane Smith",
+      "targetDate": "2025-10-20",
+      "actionPlan": "Optimize uptime in Q4."
+    },
+    {
+      "id": "v3",
+      "glCode": "6200",
+      "glName": "Utilities",
+      "category": "Controllable Opex",
+      "budget": 12000,
+      "actual": 15000,
+      "varianceAmount": 3000,
+      "variancePercent": 0.25,
+      "priorityScore": 45,
+      "isRecurring": true,
+      "noteText": "Rate increase from PG&E",
+      "status": "Acknowledged",
+      "owner": "Bob Wilson",
+      "targetDate": "2025-11-01",
+      "actionPlan": "Review energy efficiency measures."
+    }
+  ]
+}

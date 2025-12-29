@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Variance Workspace - Financial Variance Platform</title>
+    <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+    <aside id="sidebar">
+        <div class="sidebar-header">Financial Platform</div>
+        <div class="hierarchy-search">
+            <input type="text" placeholder="Search hierarchy...">
+        </div>
+        <div id="hierarchy-tree"></div>
+    </aside>
+
+    <main id="main-container">
+        <header id="top-bar">
+            <div id="breadcrumb" class="breadcrumb"></div>
+            <div class="top-controls">
+                <div class="resolved-range" id="resolved-range"></div>
+                <div class="period-selector">
+                    <select id="period-select"></select>
+                </div>
+                <div class="user-menu">👤 Admin</div>
+            </div>
+        </header>
+
+        <div id="content">
+            <div class="page-header">
+                <h1 class="page-title">Variance Analysis Workspace</h1>
+                <div class="header-actions">
+                    <button class="btn" onclick="location.href='index.html'">Back to Dashboard</button>
+                </div>
+            </div>
+
+            <div class="filters">
+                <input type="text" id="search-gl" placeholder="Search GL Name/Code..." oninput="renderGrid()">
+                <label><input type="checkbox" id="filter-priority" onchange="renderGrid()"> High Priority</label>
+                <div style="display: flex; align-items: center; gap: 0.5rem; margin-left: 0.5rem;">
+                    <span style="font-size: 0.75rem; color: var(--secondary-color);">Threshold:</span>
+                    <input type="range" id="priority-threshold" min="0" max="100" value="80" oninput="updateThreshold(this.value)" style="width: 80px;">
+                    <span id="threshold-val" style="font-size: 0.75rem; font-weight: 600; width: 20px;">80</span>
+                </div>
+                <label><input type="checkbox" id="filter-recurring" onchange="renderGrid()"> Recurring</label>
+                <label><input type="checkbox" id="filter-notes" onchange="renderGrid()"> Has Notes</label>
+            </div>
+
+            <div class="table-container">
+                <table id="variance-grid">
+                    <thead>
+                        <tr>
+                            <th>GL Code / Name</th>
+                            <th>Category</th>
+                            <th class="num">Budget</th>
+                            <th class="num">Actual</th>
+                            <th class="num">Variance $</th>
+                            <th class="num">Variance %</th>
+                            <th>Priority</th>
+                            <th>Recurring</th>
+                            <th>Explanation</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Detail Drawer -->
+    <div id="detail-drawer" class="drawer">
+        <div class="drawer-header">
+            <h3>Variance Details</h3>
+            <button class="btn" onclick="closeDrawer()">Close</button>
+        </div>
+        <div class="drawer-content" id="drawer-body"></div>
+    </div>
+
+    <!-- Coding Error Modal -->
+    <div id="coding-error-modal" class="modal-overlay">
+        <div class="modal">
+            <h2 style="margin-bottom: 1.5rem;">Flag Coding Error</h2>
+            <div class="form-group">
+                <label>Current GL</label>
+                <input type="text" id="modal-current-gl" readonly>
+            </div>
+            <div class="form-group">
+                <label>Current Project</label>
+                <input type="text" id="modal-current-proj" readonly>
+            </div>
+            <div class="form-group">
+                <label>Proposed GL</label>
+                <select id="modal-proposed-gl">
+                    <option value="6100">6100 - Repairs & Maintenance</option>
+                    <option value="6200">6200 - Utilities</option>
+                    <option value="6300">6300 - Supplies</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Proposed Project</label>
+                <select id="modal-proposed-proj">
+                    <option value="PROJ-1">OLD RIVER</option>
+                    <option value="PROJ-2">STOCKDALE</option>
+                    <option value="PROJ-3">PIXLEY</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Note to Accounting</label>
+                <textarea id="modal-note" rows="3" placeholder="Explain why this is a coding error..."></textarea>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
+                <button class="btn" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveCodingError()">Save Flag</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/app.js"></script>
+    <script>
+        let gridData = [];
+        let activeRow = null;
+
+        async function initWorkspace() {
+            const data = await fetchData('mocks/variance_grid.json');
+            if (!data) return;
+            gridData = data.rows;
+            
+            const urlParams = new URLSearchParams(window.location.search);
+            const glFilter = urlParams.get('gl');
+            if (glFilter) {
+                document.getElementById('search-gl').value = glFilter;
+            }
+            
+            document.getElementById('priority-threshold').value = State.priorityThreshold;
+            document.getElementById('threshold-val').textContent = State.priorityThreshold;
+            
+            renderGrid();
+        }
+
+        function updateThreshold(val) {
+            State.priorityThreshold = parseInt(val);
+            State.save();
+            document.getElementById('threshold-val').textContent = val;
+            renderGrid();
+        }
+
+        function renderGrid() {
+            const tbody = document.querySelector('#variance-grid tbody');
+            const searchTerm = document.getElementById('search-gl').value.toLowerCase();
+            const highPriorityOnly = document.getElementById('filter-priority').checked;
+            const recurringOnly = document.getElementById('filter-recurring').checked;
+            const hasNotesOnly = document.getElementById('filter-notes').checked;
+
+            tbody.innerHTML = '';
+
+            gridData.filter(row => {
+                const savedNote = State.varianceEdits[row.id]?.noteText || row.noteText || '';
+                const matchesSearch = row.glName.toLowerCase().includes(searchTerm) || row.glCode.includes(searchTerm);
+                const matchesPriority = !highPriorityOnly || row.priorityScore >= State.priorityThreshold;
+                const matchesRecurring = !recurringOnly || row.isRecurring;
+                const matchesNotes = !hasNotesOnly || savedNote.trim() !== '';
+                return matchesSearch && matchesPriority && matchesRecurring && matchesNotes;
+            }).forEach(row => {
+                const tr = document.createElement('tr');
+                
+                const savedNote = State.varianceEdits[row.id]?.noteText || row.noteText || '';
+                const savedStatus = State.varianceEdits[row.id]?.status || row.status;
+
+                tr.innerHTML = `
+                    <td>
+                        <div style="font-weight: 600;">${row.glCode}</div>
+                        <div style="font-size: 0.8rem; color: var(--secondary-color);">${row.glName}</div>
+                    </td>
+                    <td>${row.category}</td>
+                    <td class="num">${formatCurrency(row.budget)}</td>
+                    <td class="num">${formatCurrency(row.actual)}</td>
+                    <td class="num ${row.varianceAmount < 0 ? 'negative' : ''}">${formatCurrency(row.varianceAmount)}</td>
+                    <td class="num ${row.variancePercent < 0 ? 'negative' : ''}">${formatPercent(row.variancePercent)}</td>
+                    <td><span class="badge badge-priority">${row.priorityScore}</span></td>
+                    <td>${row.isRecurring ? '<span class="badge badge-recurring">Yes</span>' : 'No'}</td>
+                    <td>
+                        <textarea class="inline-edit" onblur="saveEdit('${row.id}', 'noteText', this.value)">${savedNote}</textarea>
+                    </td>
+                    <td>
+                        <select class="inline-edit" onchange="saveEdit('${row.id}', 'status', this.value)">
+                            <option value="Draft" ${savedStatus === 'Draft' ? 'selected' : ''}>Draft</option>
+                            <option value="Reviewed" ${savedStatus === 'Reviewed' ? 'selected' : ''}>Reviewed</option>
+                            <option value="Acknowledged" ${savedStatus === 'Acknowledged' ? 'selected' : ''}>Acknowledged</option>
+                            <option value="Closed" ${savedStatus === 'Closed' ? 'selected' : ''}>Closed</option>
+                        </select>
+                    </td>
+                    <td>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button class="btn" style="padding: 0.3rem 0.6rem;" onclick="openDrawer('${row.id}')">Details</button>
+                            <button class="btn" style="padding: 0.3rem 0.6rem;" onclick="openModal('${row.id}')">Flag</button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function saveEdit(rowId, field, value) {
+            if (!State.varianceEdits[rowId]) State.varianceEdits[rowId] = {};
+            State.varianceEdits[rowId][field] = value;
+            State.save();
+            updateGlobalUI();
+        }
+
+        function openDrawer(rowId) {
+            const row = gridData.find(r => r.id === rowId);
+            const drawer = document.getElementById('detail-drawer');
+            drawer.classList.add('open');
+            renderDrawerContent(row);
+        }
+
+        function renderDrawerContent(row) {
+            const body = document.getElementById('drawer-body');
+            const comments = State.comments[row.id] || [];
+            
+            body.innerHTML = `
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="font-weight: 600; color: var(--secondary-color); font-size: 0.8rem;">GL Code</label>
+                    <div style="font-weight: 600;">${row.glCode} - ${row.glName}</div>
+                </div>
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="font-weight: 600; color: var(--secondary-color); font-size: 0.8rem;">Explanation</label>
+                    <p style="font-size: 0.9rem; line-height: 1.5;">${State.varianceEdits[row.id]?.noteText || row.noteText || 'No explanation provided.'}</p>
+                </div>
+                
+                <div style="border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+                    <h4 style="margin-bottom: 1rem; font-size: 0.9rem;">Comments</h4>
+                    <div id="comment-list" style="margin-bottom: 1rem; max-height: 300px; overflow-y: auto;">
+                        ${comments.map(c => `
+                            <div style="margin-bottom: 0.75rem; font-size: 0.85rem; background: #f8fafc; padding: 0.5rem; border-radius: 4px;">
+                                <div style="font-weight: 600; color: var(--secondary-color); font-size: 0.75rem; margin-bottom: 0.25rem;">${c.timestamp}</div>
+                                <div>${c.text}</div>
+                            </div>
+                        `).join('') || '<div style="color: var(--secondary-color); font-size: 0.85rem;">No comments yet.</div>'}
+                    </div>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <input type="text" id="new-comment" placeholder="Add a comment..." style="flex: 1; padding: 0.4rem; border: 1px solid var(--border-color); border-radius: 4px; font-size: 0.85rem;">
+                        <button class="btn btn-primary" style="padding: 0.4rem 0.8rem;" onclick="addComment('${row.id}')">Post</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function addComment(rowId) {
+            const input = document.getElementById('new-comment');
+            const text = input.value.trim();
+            if (!text) return;
+            
+            if (!State.comments[rowId]) State.comments[rowId] = [];
+            State.comments[rowId].push({
+                text: text,
+                timestamp: new Date().toLocaleString()
+            });
+            State.save();
+            
+            const row = gridData.find(r => r.id === rowId);
+            renderDrawerContent(row);
+        }
+
+        function closeDrawer() {
+            document.getElementById('detail-drawer').classList.remove('open');
+        }
+
+        function openModal(rowId) {
+            activeRow = gridData.find(r => r.id === rowId);
+            document.getElementById('modal-current-gl').value = activeRow.glCode + ' - ' + activeRow.glName;
+            document.getElementById('modal-current-proj').value = State.selectedEntity.name;
+            document.getElementById('coding-error-modal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('coding-error-modal').style.display = 'none';
+        }
+
+        function saveCodingError() {
+            const error = {
+                id: Date.now(),
+                originalGl: activeRow.glCode,
+                originalProj: State.selectedEntity.id,
+                proposedGl: document.getElementById('modal-proposed-gl').value,
+                proposedProj: document.getElementById('modal-proposed-proj').value,
+                note: document.getElementById('modal-note').value,
+                timestamp: new Date().toISOString()
+            };
+            State.codingErrors.push(error);
+            State.save();
+            closeModal();
+            updateGlobalUI();
+            alert('Coding error flagged successfully!');
+        }
+
+        window.onEntityChange = renderGrid;
+        window.onPeriodChange = renderGrid;
+        document.addEventListener('DOMContentLoaded', initWorkspace);
+    </script>
+</body>
+</html>

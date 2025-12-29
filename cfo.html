@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CFO Report Builder - Financial Variance Platform</title>
+    <link rel="stylesheet" href="assets/styles.css">
+    <style>
+        .report-builder {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 2rem;
+        }
+        .controls-panel {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+        .preview-panel {
+            background: white;
+            padding: 3rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            min-height: 800px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .preview-header {
+            text-align: center;
+            margin-bottom: 3rem;
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 1rem;
+        }
+        .section-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+            font-size: 0.9rem;
+        }
+        .export-actions {
+            margin-top: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <aside id="sidebar">
+        <div class="sidebar-header">Financial Platform</div>
+        <div class="hierarchy-search">
+            <input type="text" placeholder="Search hierarchy...">
+        </div>
+        <div id="hierarchy-tree"></div>
+    </aside>
+
+    <main id="main-container">
+        <header id="top-bar">
+            <div id="breadcrumb" class="breadcrumb"></div>
+            <div class="top-controls">
+                <div class="resolved-range" id="resolved-range"></div>
+                <div class="period-selector">
+                    <select id="period-select"></select>
+                </div>
+                <div class="user-menu">👤 Admin</div>
+            </div>
+        </header>
+
+        <div id="content">
+            <div class="page-header">
+                <h1 class="page-title">CFO Report Builder</h1>
+                <div class="header-actions">
+                    <button class="btn" onclick="location.href='index.html'">Back to Dashboard</button>
+                </div>
+            </div>
+
+            <div class="report-builder">
+                <div class="controls-panel">
+                    <h3 style="margin-bottom: 1rem;">Report Settings</h3>
+                    
+                    <div class="form-group">
+                        <label>Hierarchy Level</label>
+                        <select id="level-selector" onchange="updatePreview()">
+                            <option value="PARENT">Parent (Consolidated)</option>
+                            <option value="CLUSTER">Cluster</option>
+                            <option value="PROJECT">Project</option>
+                        </select>
+                    </div>
+
+                    <div style="margin: 1.5rem 0;">
+                        <label style="font-weight: 600; font-size: 0.9rem; display: block; margin-bottom: 0.5rem;">Include Sections</label>
+                        <div class="section-toggle"><input type="checkbox" id="sec-pnl" checked onchange="updatePreview()"> Consolidated P&L</div>
+                        <div class="section-toggle"><input type="checkbox" id="sec-top" checked onchange="updatePreview()"> Top Variances</div>
+                        <div class="section-toggle"><input type="checkbox" id="sec-rec" checked onchange="updatePreview()"> Recurring Variances</div>
+                        <div class="section-toggle"><input type="checkbox" id="sec-fva" onchange="updatePreview()"> Forecast vs Actual</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Executive Commentary</label>
+                        <textarea id="commentary" rows="6" placeholder="Enter high-level summary..." oninput="saveCommentary(); updatePreview()"></textarea>
+                    </div>
+
+                    <div class="export-actions">
+                        <button class="btn btn-primary" onclick="mockExport('PDF')">Download PDF</button>
+                        <button class="btn" onclick="mockExport('PPT')">Download PPT</button>
+                    </div>
+                </div>
+
+                <div class="preview-panel" id="report-preview">
+                    <div class="preview-header">
+                        <h1 id="preview-title">Quarterly Financial Report</h1>
+                        <p id="preview-subtitle">CALBIOGAS LLC - Q4 2025</p>
+                    </div>
+                    
+                    <div id="preview-content">
+                        <!-- Dynamic content here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="assets/app.js"></script>
+    <script>
+        function initCFO() {
+            document.getElementById('commentary').value = State.cfoCommentary;
+            updatePreview();
+        }
+
+        function saveCommentary() {
+            State.cfoCommentary = document.getElementById('commentary').value;
+            State.save();
+        }
+
+        function updatePreview() {
+            const subtitle = document.getElementById('preview-subtitle');
+            const content = document.getElementById('preview-content');
+            const commentary = document.getElementById('commentary').value;
+            
+            subtitle.textContent = `${State.selectedEntity.name} - ${document.getElementById('resolved-range').textContent}`;
+            
+            let html = '';
+            
+            if (commentary) {
+                html += `
+                    <section style="margin-bottom: 2rem;">
+                        <h2 style="border-bottom: 1px solid #eee; padding-bottom: 0.5rem; margin-bottom: 1rem; font-size: 1.2rem;">Executive Commentary</h2>
+                        <p style="line-height: 1.6; color: #333; font-size: 0.95rem;">${commentary}</p>
+                    </section>
+                `;
+            }
+
+            if (document.getElementById('sec-pnl').checked) {
+                html += `
+                    <section style="margin-bottom: 2rem;">
+                        <h2 style="border-bottom: 1px solid #eee; padding-bottom: 0.5rem; margin-bottom: 1rem; font-size: 1.2rem;">Consolidated P&L Summary</h2>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; text-align: center;">
+                            <div style="padding: 1rem; background: #f8fafc; border-radius: 4px; border: 1px solid #e2e8f0;">
+                                <div style="font-size: 0.8rem; color: #64748b; text-transform: uppercase;">Revenue</div>
+                                <div style="font-size: 1.2rem; font-weight: 700;">80,000</div>
+                            </div>
+                            <div style="padding: 1rem; background: #f8fafc; border-radius: 4px; border: 1px solid #e2e8f0;">
+                                <div style="font-size: 0.8rem; color: #64748b; text-transform: uppercase;">Opex</div>
+                                <div style="font-size: 1.2rem; font-weight: 700;">27,500</div>
+                            </div>
+                            <div style="padding: 1rem; background: #f8fafc; border-radius: 4px; border: 1px solid #e2e8f0;">
+                                <div style="font-size: 0.8rem; color: #64748b; text-transform: uppercase;">Net Income</div>
+                                <div style="font-size: 1.2rem; font-weight: 700; color: #ef4444;">(5,000)</div>
+                            </div>
+                        </div>
+                    </section>
+                `;
+            }
+
+            if (document.getElementById('sec-top').checked) {
+                html += `
+                    <section style="margin-bottom: 2rem;">
+                        <h2 style="border-bottom: 1px solid #eee; padding-bottom: 0.5rem; margin-bottom: 1rem; font-size: 1.2rem;">Top Variances</h2>
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                            <thead>
+                                <tr style="background: #f8fafc; text-align: left;">
+                                    <th style="padding: 0.5rem; border-bottom: 1px solid #eee;">GL Name</th>
+                                    <th style="padding: 0.5rem; border-bottom: 1px solid #eee; text-align: right;">Variance $</th>
+                                    <th style="padding: 0.5rem; border-bottom: 1px solid #eee; text-align: right;">Variance %</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td style="padding: 0.5rem; border-bottom: 1px solid #eee;">Repairs & Maintenance</td>
+                                    <td style="padding: 0.5rem; border-bottom: 1px solid #eee; text-align: right;">7,500</td>
+                                    <td style="padding: 0.5rem; border-bottom: 1px solid #eee; text-align: right;">32.0%</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 0.5rem; border-bottom: 1px solid #eee;">Revenue - Gas Sales</td>
+                                    <td style="padding: 0.5rem; border-bottom: 1px solid #eee; text-align: right; color: #ef4444;">(0,000)</td>
+                                    <td style="padding: 0.5rem; border-bottom: 1px solid #eee; text-align: right; color: #ef4444;">-4.0%</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </section>
+                `;
+            }
+
+            content.innerHTML = html || '<div style="text-align: center; color: #64748b; padding: 3rem;">Select sections to include in the report.</div>';
+        }
+
+        function mockExport(type) {
+            alert(`MOCK EXPORT: Your ${type} report for ${State.selectedEntity.name} is being generated. In a production environment, this would trigger a server-side PDF/PPT generation service.`);
+        }
+
+        window.onEntityChange = updatePreview;
+        window.onPeriodChange = updatePreview;
+        document.addEventListener('DOMContentLoaded', initCFO);
+    </script>
+</body>
+</html>

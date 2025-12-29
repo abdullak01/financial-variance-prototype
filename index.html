@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hierarchy Dashboard - Financial Variance Platform</title>
+    <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+    <aside id="sidebar">
+        <div class="sidebar-header">Financial Platform</div>
+        <div class="hierarchy-search">
+            <input type="text" placeholder="Search hierarchy...">
+        </div>
+        <div id="hierarchy-tree"></div>
+    </aside>
+
+    <main id="main-container">
+        <header id="top-bar">
+            <div id="breadcrumb" class="breadcrumb"></div>
+            <div class="top-controls">
+                <div class="resolved-range" id="resolved-range"></div>
+                <div class="period-selector">
+                    <select id="period-select"></select>
+                </div>
+                <div class="user-menu">👤 Admin</div>
+            </div>
+        </header>
+
+        <div id="content">
+            <div class="page-header">
+                <h1 class="page-title">Hierarchy Dashboard</h1>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="location.href='variance.html'">Go to Variance Workspace</button>
+                    <button class="btn" onclick="location.href='ops.html'">Go to Monthly Ops Review</button>
+                    <button class="btn" onclick="location.href='cfo.html'">Go to CFO Report Builder</button>
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-label">Net Income vs Budget</div>
+                    <div class="kpi-value" id="kpi-net-income">--</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Revenue vs Budget</div>
+                    <div class="kpi-value" id="kpi-revenue">--</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Total Opex vs Budget</div>
+                    <div class="kpi-value" id="kpi-opex">--</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Coding Errors Open</div>
+                    <div class="kpi-value" id="coding-error-count">0</div>
+                </div>
+            </div>
+
+            <section>
+                <h2 style="margin-bottom: 1rem;">Top 10 Variances</h2>
+                <div class="table-container">
+                    <table id="top-variances-table">
+                        <thead>
+                            <tr>
+                                <th>GL Name</th>
+                                <th class="num">Variance $</th>
+                                <th class="num">Variance %</th>
+                                <th>Priority</th>
+                                <th>Recurring</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <div id="preview-drawer" class="drawer">
+        <div class="drawer-header">
+            <h3 id="drawer-title">Variance Detail</h3>
+            <button class="btn" onclick="closeDrawer()">Close</button>
+        </div>
+        <div class="drawer-content" id="drawer-body"></div>
+    </div>
+
+    <script src="assets/app.js"></script>
+    <script>
+        let activeRowId = null;
+
+        async function loadDashboardData() {
+            const data = await fetchData('mocks/variance_grid.json');
+            if (!data) return;
+
+            // Mock KPI updates based on entity/period
+            document.getElementById('kpi-net-income').textContent = formatCurrency(-45000);
+            document.getElementById('kpi-revenue').textContent = formatCurrency(-20000);
+            document.getElementById('kpi-opex').textContent = formatCurrency(25000);
+
+            const tbody = document.querySelector('#top-variances-table tbody');
+            tbody.innerHTML = '';
+            
+            data.rows.sort((a, b) => Math.abs(b.varianceAmount) - Math.abs(a.varianceAmount)).forEach(row => {
+                const tr = document.createElement('tr');
+                tr.style.cursor = 'pointer';
+                tr.onclick = () => openDrawer(row);
+                
+                tr.innerHTML = `
+                    <td>${row.glName}</td>
+                    <td class="num ${row.varianceAmount < 0 ? 'negative' : ''}">${formatCurrency(row.varianceAmount)}</td>
+                    <td class="num ${row.variancePercent < 0 ? 'negative' : ''}">${formatPercent(row.variancePercent)}</td>
+                    <td><span class="badge badge-priority">${row.priorityScore}</span></td>
+                    <td>${row.isRecurring ? '<span class="badge badge-recurring">Yes</span>' : 'No'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openDrawer(row) {
+            activeRowId = row.id;
+            const drawer = document.getElementById('preview-drawer');
+            const body = document.getElementById('drawer-body');
+            drawer.classList.add('open');
+            
+            renderDrawerContent(row);
+        }
+
+        function renderDrawerContent(row) {
+            const body = document.getElementById('drawer-body');
+            const comments = State.comments[row.id] || [];
+            
+            body.innerHTML = `
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="font-weight: 600; color: var(--secondary-color); font-size: 0.8rem;">GL Code</label>
+                    <div style="font-weight: 600;">${row.glCode} - ${row.glName}</div>
+                </div>
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="font-weight: 600; color: var(--secondary-color); font-size: 0.8rem;">Explanation</label>
+                    <p style="font-size: 0.9rem; line-height: 1.5;">${State.varianceEdits[row.id]?.noteText || row.noteText || 'No explanation provided.'}</p>
+                </div>
+                
+                <div style="border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+                    <h4 style="margin-bottom: 1rem; font-size: 0.9rem;">Comments</h4>
+                    <div id="comment-list" style="margin-bottom: 1rem; max-height: 200px; overflow-y: auto;">
+                        ${comments.map(c => `
+                            <div style="margin-bottom: 0.75rem; font-size: 0.85rem; background: #f8fafc; padding: 0.5rem; border-radius: 4px;">
+                                <div style="font-weight: 600; color: var(--secondary-color); font-size: 0.75rem; margin-bottom: 0.25rem;">${c.timestamp}</div>
+                                <div>${c.text}</div>
+                            </div>
+                        `).join('') || '<div style="color: var(--secondary-color); font-size: 0.85rem;">No comments yet.</div>'}
+                    </div>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <input type="text" id="new-comment" placeholder="Add a comment..." style="flex: 1; padding: 0.4rem; border: 1px solid var(--border-color); border-radius: 4px; font-size: 0.85rem;">
+                        <button class="btn btn-primary" style="padding: 0.4rem 0.8rem;" onclick="addComment('${row.id}')">Post</button>
+                    </div>
+                </div>
+                
+                <div style="margin-top: 2rem;">
+                    <button class="btn btn-primary" style="width: 100%;" onclick="location.href='variance.html?gl=${row.glCode}'">Open in Workspace</button>
+                </div>
+            `;
+        }
+
+        function addComment(rowId) {
+            const input = document.getElementById('new-comment');
+            const text = input.value.trim();
+            if (!text) return;
+            
+            if (!State.comments[rowId]) State.comments[rowId] = [];
+            State.comments[rowId].push({
+                text: text,
+                timestamp: new Date().toLocaleString()
+            });
+            State.save();
+            
+            // Re-render drawer content
+            fetchData('mocks/variance_grid.json').then(data => {
+                const row = data.rows.find(r => r.id === rowId);
+                renderDrawerContent(row);
+            });
+        }
+
+        function closeDrawer() {
+            document.getElementById('preview-drawer').classList.remove('open');
+        }
+
+        window.onEntityChange = loadDashboardData;
+        window.onPeriodChange = loadDashboardData;
+        document.addEventListener('DOMContentLoaded', loadDashboardData);
+    </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "roots": [
+    {
+      "id": "PARENT-1",
+      "name": "CALBIOGAS LLC",
+      "level": "PARENT",
+      "children": [
+        {
+          "id": "CLUSTER-1",
+          "name": "CalBioGas Kern LLC",
+          "level": "CLUSTER",
+          "children": [
+            { "id": "PROJ-1", "name": "OLD RIVER", "level": "PROJECT" },
+            { "id": "PROJ-2", "name": "STOCKDALE", "level": "PROJECT" }
+          ]
+        },
+        {
+          "id": "CLUSTER-2",
+          "name": "CalBioGas Tulare LLC",
+          "level": "CLUSTER",
+          "children": [
+            { "id": "PROJ-3", "name": "PIXLEY", "level": "PROJECT" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+[
+  { "id": "M", "label": "Month" },
+  { "id": "Q", "label": "Quarter" },
+  { "id": "R6", "label": "Rolling 6" },
+  { "id": "R9", "label": "Rolling 9" },
+  { "id": "YTD", "label": "YTD" },
+  { "id": "FY", "label": "Fiscal Year" }
+]
